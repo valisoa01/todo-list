@@ -1,0 +1,35 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: todo-db
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-tododb}
+      POSTGRES_USER: ${POSTGRES_USER:-todo}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-todo}
+    ports:
+      - "5433:5432"
+    volumes:
+      - todo-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-todo} -d ${POSTGRES_DB:-tododb}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: todo-app
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_URL: postgresql://db:5432/${POSTGRES_DB:-tododb}
+      DB_USERNAME: ${POSTGRES_USER:-todo}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-todo}
+    ports:
+      - "8080:8080"
+
+volumes:
+  todo-db-data:
