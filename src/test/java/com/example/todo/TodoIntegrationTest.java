@@ -21,17 +21,11 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-// @SpringBootTest démarre TOUT le contexte Spring (contrôleur, service, repository, vraie base)
-// @Testcontainers gère le cycle de vie du conteneur Docker pour la durée de la classe de test
-// @AutoConfigureTestRestTemplate est requis depuis Spring Boot 4 pour injecter TestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureTestRestTemplate
 @Testcontainers
 class TodoIntegrationTest {
 
-    // Un vrai conteneur Postgres, démarré une seule fois pour toute la classe de test.
-    // @ServiceConnection dit à Spring Boot "connecte le datasource à CE conteneur" automatiquement,
-    // sans avoir à écrire de @DynamicPropertySource pour DB_URL/DB_USERNAME/DB_PASSWORD à la main.
     @Container
     @ServiceConnection
     static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine");
@@ -52,8 +46,7 @@ class TodoIntegrationTest {
 
         assertThat(putResponse.getStatusCode()).isEqualTo(HttpStatus.OK);
 
-        // Vérifie directement dans la vraie base, pas juste la réponse HTTP
-        assertThat(todoRepository.findById(id)).isPresent();
+         assertThat(todoRepository.findById(id)).isPresent();
 
         ResponseEntity<TodoDto> getResponse =
                 restTemplate.getForEntity("/api/v1/todos/" + id, TodoDto.class);
