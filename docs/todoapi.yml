@@ -2,17 +2,64 @@ openapi: 3.1.0
 
 info:
   title: To-Do List API
-  description: A simple API to manage a to-do list
-  version: 1.0.0
+  description: A simple API to manage a to-do list, with JWT-based authentication
+  version: 2.0.0
 
 servers:
   - url: https://localhost:8080/api/v1
 
 paths:
+
+
+  /register:
+    post:
+      summary: Register a new user
+      operationId: register
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+      responses:
+        "201":
+          description: User created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserResponse"
+        "409":
+          description: Username already taken
+
+  /login:
+    post:
+      summary: Authenticate and obtain a JWT
+      operationId: login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Authentication successful
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+        "401":
+          description: Invalid username or password
+
+
   /todos:
     get:
-      summary: Get all todos
+      summary: Get all todos (all users) — admin only
       operationId: getAllTodos
+      security:
+        - bearerAuth: []
       responses:
         "200":
           description: List of todos
@@ -22,10 +69,16 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/Todo"
+        "401":
+          description: Missing or invalid token
+        "403":
+          description: Authenticated but not an admin
 
     put:
-      summary: Create or update todos
+      summary: Create or update todos (any user) — admin only
       operationId: putTodos
+      security:
+        - bearerAuth: []
       requestBody:
         required: true
         content:
@@ -43,11 +96,17 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/Todo"
+        "401":
+          description: Missing or invalid token
+        "403":
+          description: Authenticated but not an admin
 
   /todos/{id}:
     get:
-      summary: Get todo by id
+      summary: Get any todo by id — admin only
       operationId: getTodoById
+      security:
+        - bearerAuth: []
       parameters:
         - name: id
           in: path
@@ -63,11 +122,82 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Todo"
-
+        "401":
+          description: Missing or invalid token
+        "403":
+          description: Authenticated but not an admin
         "404":
           description: Todo not found
 
+
+  /users/{userId}/todos:
+    get:
+      summary: Get the todos belonging to this user
+      operationId: getTodosByUser
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: List of the user's todos
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Todo"
+        "401":
+          description: Missing or invalid token
+        "403":
+          description: Trying to access another user's todos
+
+    put:
+      summary: Create or update this user's own todos
+      operationId: putTodosByUser
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: "#/components/schemas/Todo"
+      responses:
+        "200":
+          description: Todos created or updated
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Todo"
+        "401":
+          description: Missing or invalid token
+        "403":
+          description: Trying to modify another user's todos
+
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
   schemas:
     Todo:
       type: object
@@ -76,6 +206,7 @@ components:
         - title
         - description
         - completed
+        - ownerId
         - createdAt
         - updatedAt
       properties:
@@ -83,18 +214,19 @@ components:
           type: string
           format: uuid
           example: "d290f1ee-6c54-4b01-90e6-d701748f0851"
-
         title:
           type: string
           example: "Learn Spring Boot"
-
         description:
           type: string
           example: "Complete OpenAPI documentation"
-
         completed:
           type: boolean
           example: false
+        ownerId:
+          type: string
+          format: uuid
+          description: Id of the user who owns this todo
         createdAt:
           type: string
           format: date-time
@@ -103,3 +235,58 @@ components:
           type: string
           format: date-time
           example: "2026-07-22 16:59:00Z"
+
+    RegisterRequest:
+      type: object
+      required:
+        - username
+        - password
+      properties:
+        username:
+          type: string
+          example: "doudou"
+        password:
+          type: string
+          format: password
+          example: "s3cr3t-password"
+
+    LoginRequest:
+      type: object
+      required:
+        - username
+        - password
+      properties:
+        username:
+          type: string
+          example: "doudou"
+        password:
+          type: string
+          format: password
+          example: "s3cr3t-password"
+
+    LoginResponse:
+      type: object
+      required:
+        - token
+      properties:
+        token:
+          type: string
+          description: JWT access token, to send as "Authorization: Bearer <token>"
+
+    UserResponse:
+      type: object
+      required:
+        - id
+        - username
+        - role
+      properties:
+        id:
+          type: string
+          format: uuid
+        username:
+          type: string
+          example: "doudou"
+        role:
+          type: string
+          enum: [ADMIN, USER]
+          example: "USER"
